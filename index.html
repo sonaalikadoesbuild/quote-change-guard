@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quote Change Guard</title>
+<meta name="claude:search" content="Interactive concept demo for air freight forwarders showing how shipment changes after quote approval are handled. Click one of six changes, such as a weight increase or flight delay, and see whether it goes through within customer tolerances or goes back for approval. Includes editable customer rules, side-by-side quote comparison, a daily summary and a decision log, using fictional sample data.">
+<meta name="description" content="Concept demo: what happens when an air freight shipment changes after the customer approved the quote.">
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1b2430; --muted:#5d6b7a; --line:#e2e6eb;
+    --brand:#1f4e79; --brand-soft:#e8f0f8;
+    --go:#1e7a46; --go-soft:#e7f5ec;
+    --stop:#b4521b; --stop-soft:#fdf0e6;
+    --bad:#b42318; --bad-soft:#fdecea;
+    --hl:#fff4c2;
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45;font-size:15px}
+  header.top{background:var(--brand);color:#fff;padding:22px 16px 18px}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+  header.top .wrap{padding:0}
+  header.top h1{margin:0;font-size:1.6rem;letter-spacing:.2px}
+  header.top p{margin:6px 0 0;opacity:.9;max-width:760px}
+  .sample{display:inline-block;background:#fff;color:var(--brand);font-weight:700;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 10px;margin-top:10px}
+  main{padding:18px 0 40px}
+  .grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}
+  @media (max-width:880px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .card h2{font-size:1.05rem;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  .step{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;font-size:.75rem;font-weight:700;flex:none}
+  .sub{color:var(--muted);font-size:.88rem;margin:0 0 12px}
+  .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px 16px;margin:0 0 12px;padding:0}
+  .meta div{background:var(--bg);border-radius:8px;padding:8px 10px}
+  .meta dt{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .meta dd{margin:2px 0 0;font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+  td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  tr.total td{font-weight:700;border-bottom:none;border-top:2px solid var(--ink)}
+  tr.credit td{color:var(--go);font-style:italic}
+  .tag{display:inline-block;font-size:.7rem;font-weight:700;padding:1px 7px;border-radius:999px;vertical-align:middle;margin-left:4px}
+  .tag.new{background:var(--stop-soft);color:var(--stop)}
+  .tag.chg{background:var(--hl);color:#7a5b00}
+  .approved{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--go-soft);color:var(--go);font-weight:600;font-size:.9rem}
+  .approved.pending{background:var(--stop-soft);color:var(--stop)}
+  .margin-row{display:flex;justify-content:space-between;gap:8px;font-size:.85rem;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+  .margin-row b{color:var(--ink)}
+  .drift{margin-top:10px;font-size:.85rem}
+  .bar{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:4px}
+  .bar span{display:block;height:100%;background:var(--go);transition:width .3s}
+  .bar span.over{background:var(--stop)}
+  /* rules */
+  .rule{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .rule:last-of-type{border-bottom:none}
+  .rule label{font-weight:600;font-size:.9rem}
+  .rule small{grid-column:1/-1;color:var(--muted);font-size:.8rem}
+  .inputs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  input[type=number]{width:78px;padding:6px 8px;border:1px solid #c5ccd5;border-radius:8px;font:inherit;text-align:right}
+  .unit{color:var(--muted);font-size:.85rem}
+  .switch{position:relative;width:42px;height:24px;flex:none}
+  .switch input{opacity:0;width:0;height:0}
+  .switch span{position:absolute;inset:0;background:#c5ccd5;border-radius:999px;cursor:pointer;transition:.2s}
+  .switch span:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .switch input:checked+span{background:var(--brand)}
+  .switch input:checked+span:before{transform:translateX(18px)}
+  .switch input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}
+  .guess{font-size:.78rem;background:var(--brand-soft);color:var(--brand);border-radius:8px;padding:8px 10px;margin-top:10px}
+  /* changes */
+  .changes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  button{font:inherit;cursor:pointer}
+  .chg-btn{text-align:left;background:#fff;border:1px solid #c5ccd5;border-radius:10px;padding:12px;display:flex;gap:10px;align-items:flex-start;transition:border-color .15s,box-shadow .15s}
+  .chg-btn:hover:not(:disabled){border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+  .chg-btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  .chg-btn:disabled{opacity:.5;cursor:not-allowed}
+  .chg-btn .ic{font-size:1.3rem;line-height:1}
+  .chg-btn b{display:block;font-size:.92rem}
+  .chg-btn span.d{display:block;color:var(--muted);font-size:.8rem;margin-top:2px}
+  .chg-btn.done{background:var(--bg)}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .btn{border-radius:8px;padding:9px 14px;border:1px solid transparent;font-weight:600}
+  .btn.primary{background:var(--go);color:#fff}
+  .btn.danger{background:#fff;color:var(--bad);border-color:#e6b4ae}
+  .btn.absorb{background:#fff;color:var(--brand);border-color:#a9c0d8}
+  .btn.ghost{background:transparent;color:var(--muted);border-color:var(--line)}
+  .btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  /* decision */
+  #decision:empty{display:none}
+  .verdict{border-radius:var(--radius);padding:14px 16px;margin-bottom:12px;border:1px solid}
+  .verdict.go{background:var(--go-soft);border-color:#b7dfc6}
+  .verdict.stop{background:var(--stop-soft);border-color:#f0c9ab}
+  .verdict h3{margin:0 0 4px;font-size:1.15rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .verdict.go h3{color:var(--go)} .verdict.stop h3{color:var(--stop)}
+  .verdict .what{font-weight:600;margin:0 0 8px}
+  .checks{list-style:none;margin:8px 0 0;padding:0;font-size:.88rem}
+  .checks li{padding:3px 0 3px 24px;position:relative}
+  .checks li:before{position:absolute;left:0;top:3px;font-weight:700}
+  .checks li.ok:before{content:"✓";color:var(--go)}
+  .checks li.no:before{content:"✕";color:var(--stop)}
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+  @media (max-width:640px){.compare{grid-template-columns:1fr}}
+  .compare .side{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+  .compare h4{margin:0 0 6px;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .compare td.diff{background:var(--hl);font-weight:700}
+  .compare td.gone{text-decoration:line-through;color:var(--muted)}
+  .absorb-note{font-size:.85rem;margin:8px 0;padding:8px 10px;border-radius:8px;background:#fff;border:1px dashed #a9c0d8}
+  .absorb-note.no{border-color:#e6b4ae;color:var(--bad)}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  /* summary */
+  .summary{white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.82rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;margin:0}
+  .empty{color:var(--muted);font-size:.88rem;font-style:italic}
+  /* log */
+  .log{list-style:none;margin:0;padding:0;max-height:460px;overflow:auto}
+  .log li{border-left:3px solid var(--line);padding:6px 0 8px 10px;margin-bottom:6px;font-size:.86rem}
+  .log li.go{border-color:var(--go)} .log li.stop{border-color:var(--stop)} .log li.cust{border-color:var(--brand)} .log li.rej{border-color:var(--bad)} .log li.fwd{border-color:#6b4fa0}
+  .log .t{color:var(--muted);font-size:.75rem}
+  .who{display:inline-block;font-size:.7rem;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--bg);color:var(--muted);margin-left:4px}
+  .note ul{margin:6px 0 0;padding-left:20px}
+  .note li{margin-bottom:6px}
+  footer{color:var(--muted);font-size:.8rem;text-align:center;padding:10px 16px 30px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Quote Change Guard</h1>
+    <p>What should happen when an air freight shipment changes after the customer has already approved the quote? Changes inside what the customer agreed to go through on their own. Anything that commits the customer to more goes back to them.</p>
+    <span class="sample">Sample data · fictional shipment</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+    <!-- LEFT COLUMN -->
+    <div>
+      <section class="card" id="quoteCard" aria-labelledby="h-quote">
+        <h2 id="h-quote"><span class="step">1</span>Approved quote</h2>
+        <p class="sub">Air export, general cargo. Sample data.</p>
+        <dl class="meta" id="meta"></dl>
+        <table aria-label="Rate lines">
+          <thead><tr><th>Charge</th><th>Basis</th><th class="num">Amount</th></tr></thead>
+          <tbody id="lines"></tbody>
+        </table>
+        <div class="margin-row" id="marginRow"></div>
+        <div class="drift" id="drift"></div>
+        <div class="approved" id="approvedBar"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-changes">
+        <h2 id="h-changes"><span class="step">3</span>Something changes</h2>
+        <p class="sub">Pick a change. Each one can happen once; changes stack, so try them in different orders.</p>
+        <div class="changes" id="changes"></div>
+        <div class="toolbar">
+          <span class="sub" id="pendingHint" style="margin:0"></span>
+          <button class="btn ghost" id="resetBtn" type="button">Reset demo</button>
+        </div>
+      </section>
+
+      <section id="decision" aria-live="polite"></section>
+
+      <section class="card" aria-labelledby="h-summary">
+        <h2 id="h-summary"><span class="step">4</span>Daily summary to customer</h2>
+        <p class="sub">Changes that go through are bundled into one update instead of interrupting the customer each time.</p>
+        <div id="summary"></div>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div>
+      <section class="card" aria-labelledby="h-rules">
+        <h2 id="h-rules"><span class="step">2</span>Customer rules</h2>
+        <p class="sub">What this customer agreed can change without asking them again. Edit to see decisions change.</p>
+
+        <div class="rule">
+          <label for="rPct">Price tolerance</label>
+          <div class="inputs">
+            <span class="unit">up to</span><input id="rPct" type="number" min="0" max="100" step="0.5" value="5"><span class="unit">%</span>
+            <span class="unit">or</span><span class="unit">$</span><input id="rUsd" type="number" min="0" step="10" value="250">
+          </div>
+          <small>Total can rise by whichever is lower, counted from the last price the customer approved. Small changes add up.</small>
+        </div>
+        <div class="rule">
+          <label for="rDays">Date tolerance</label>
+          <div class="inputs"><span class="unit">up to</span><input id="rDays" type="number" min="0" max="14" step="1" value="1"><span class="unit">day(s)</span></div>
+          <small>Departure can slip this much without approval.</small>
+        </div>
+        <div class="rule">
+          <label for="rNew">New charge types need approval</label>
+          <label class="switch"><input id="rNew" type="checkbox" checked><span></span><b class="sr">New charge types need approval</b></label>
+          <small>A charge that wasn't on the approved quote is a new term.</small>
+        </div>
+        <div class="rule">
+          <label for="rRoute">Route or airport changes need approval</label>
+          <label class="switch"><input id="rRoute" type="checkbox" checked><span></span><b class="sr">Route changes need approval</b></label>
+          <small>Different hub, routing, or airport.</small>
+        </div>
+        <div class="rule">
+          <label for="rFloor">Margin floor</label>
+          <div class="inputs"><input id="rFloor" type="number" min="0" max="60" step="0.5" value="12"><span class="unit">%</span></div>
+          <small>The forwarder only offers to absorb a cost if margin stays at or above this.</small>
+        </div>
+        <div class="guess">The default numbers here (5% or $250, 1 day, 12% floor) are placeholder guesses for the demo, not industry figures.</div>
+      </section>
+
+      <section class="card" aria-labelledby="h-log">
+        <h2 id="h-log"><span class="step">5</span>Decision log</h2>
+        <p class="sub">Every change, the decision, the reason, and who decided.</p>
+        <ul class="log" id="log"></ul>
+      </section>
+
+      <section class="card note" aria-labelledby="h-note">
+        <h2 id="h-note"><span class="step">6</span>How I drew the line</h2>
+        <p class="sub" style="margin-bottom:0">Air freight breaks at the moment of commitment. So:</p>
+        <ul>
+          <li><b>Act</b> on what the customer already agreed to. Small moves inside their tolerance just happen.</li>
+          <li><b>Stop</b> on anything that costs them more than they agreed, moves the date past their limit, adds new terms, or changes the route.</li>
+          <li><b>Bundle</b> small changes into one daily update instead of interrupting them each time.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+<footer>Quote Change Guard · concept demo · all names, rates and flights are fictional sample data.</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- helpers ----------
+  const $ = id => document.getElementById(id);
+  const money = n => (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "±") + money(Math.abs(n));
+  const pct = n => (Math.round(n*10)/10).toFixed(1) + "%";
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const DAY = 86400000;
+  const fmtDate = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"});
+  const fmtShort = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"});
+  const dayDiff = (a,b) => Math.round((new Date(b+"T12:00:00") - new Date(a+"T12:00:00"))/DAY);
+  const localISO = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const addDays = (iso,n) => { const d = new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return localISO(d); };
+  const nowStamp = () => new Date().toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  // ---------- sample data ----------
+  function freshShipment(){
+    const dep = addDays(localISO(new Date()), 2);
+    return {
+      ref: "SAMPLE-AX-4821",
+      customer: "Sample Customer Co.",
+      pieces: 4,
+      weight: 820,
+      flight: "XA 418",
+      date: dep,
+      route: ["DFW","FRA"],
+      lines: [
+        {id:"af",   label:"Airfreight",          basis:"kg",   sell:3.85, cost:3.10},
+        {id:"fsc",  label:"Fuel surcharge",      basis:"kg",   sell:0.95, cost:0.88},
+        {id:"ssc",  label:"Security surcharge",  basis:"kg",   sell:0.15, cost:0.12},
+        {id:"pu",   label:"Pickup (Dallas area)",basis:"flat", sell:185,  cost:140},
+        {id:"cus",  label:"Export customs",      basis:"flat", sell:125,  cost:75},
+        {id:"hdl",  label:"Handling",            basis:"flat", sell:95,   cost:60}
+      ],
+      absorbed: 0  // cost the forwarder has absorbed (credit on sell side)
+    };
+  }
+
+  const lineSell = (s,l) => l.basis === "kg" ? l.sell * s.weight : l.sell;
+  const lineCost = (s,l) => l.basis === "kg" ? l.cost * s.weight : l.cost;
+  const r2 = n => Math.round(n*100)/100;
+  const totalSell = s => r2(s.lines.reduce((a,l)=>a+lineSell(s,l),0) - s.absorbed);
+  const totalCost = s => r2(s.lines.reduce((a,l)=>a+lineCost(s,l),0));
+  const marginPct = s => { const t = totalSell(s); return t ? (t - totalCost(s)) / t * 100 : 0; };
+  const routeStr = s => s.route.join(" → ");
+
+  // ---------- the six changes ----------
+  const CHANGES = [
+    {id:"weight", icon:"⚖️", title:"Weight goes up after pickup",
+     desc:"Warehouse re-weigh: +40 kg chargeable.", by:"carrier",
+     apply:s=>{ s.weight += 40; return `Chargeable weight re-measured after pickup: ${s.weight-40} kg → ${s.weight} kg.`; }},
+    {id:"fuel", icon:"⛽", title:"Fuel surcharge increase",
+     desc:"Carrier raises fuel by $0.10/kg.", by:"carrier",
+     apply:s=>{ const l=s.lines.find(x=>x.id==="fsc"); l.sell=r2(l.sell+0.10); l.cost=r2(l.cost+0.10); return `Carrier fuel surcharge up $0.10/kg (now $${l.sell.toFixed(2)}/kg).`; }},
+    {id:"delay", icon:"🕒", title:"Flight delayed",
+     desc:"Rebooked on a flight 2 days later.", by:"carrier",
+     apply:s=>{ const old=s.date; s.date=addDays(s.date,2); s.flight="XA 422"; return `Flight cancelled; rebooked on XA 422, departing ${fmtShort(s.date)} instead of ${fmtShort(old)}.`; }},
+    {id:"charge", icon:"🧾", title:"New charge appears",
+     desc:"Origin storage, 2 days at the warehouse.", by:"carrier",
+     apply:s=>{ s.lines.push({id:"stor",label:"Origin storage (2 days)",basis:"flat",sell:160,cost:130,isNew:true}); return "Warehouse adds origin storage, 2 days ($160)."; }},
+    {id:"reroute", icon:"🔀", title:"Reroute through a different hub",
+     desc:"Direct lift full; routed via ORD.", by:"carrier",
+     apply:s=>{ s.route=["DFW","ORD","FRA"]; s.flight = s.flight + " + XA 930"; return "Direct DFW → FRA space lost; cargo routed DFW → ORD → FRA at the same price and departure date."; }},
+    {id:"customer", icon:"🙋", title:"Customer asks for a change",
+     desc:"Customer adds a 5th pallet (+150 kg).", by:"customer",
+     apply:s=>{ s.pieces += 1; s.weight += 150; return `Customer asked to add a 5th pallet: ${s.pieces-1} → ${s.pieces} pallets, chargeable ${s.weight-150} → ${s.weight} kg.`; }}
+  ];
+
+  // ---------- state ----------
+  let S, BASE, pending, used, summary, logItems, approvedAt;
+
+  function reset(){
+    S = freshShipment();
+    BASE = clone(S);          // last customer-approved version
+    pending = null;
+    used = {};
+    summary = [];
+    logItems = [];
+    const a = new Date(); a.setDate(a.getDate()-1); a.setHours(16,12,0,0);
+    approvedAt = a.toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
+    addLog("cust","Quote approved", `Customer approved ${money(totalSell(S))}, departure ${fmtShort(S.date)}, ${routeStr(S)}.`, "Customer", approvedAt);
+    renderAll();
+  }
+
+  function rules(){
+    return {
+      pct: Math.max(0, parseFloat($("rPct").value)||0),
+      usd: Math.max(0, parseFloat($("rUsd").value)||0),
+      days: Math.max(0, parseInt($("rDays").value,10)||0),
+      newCharge: $("rNew").checked,
+      route: $("rRoute").checked,
+      floor: Math.max(0, parseFloat($("rFloor").value)||0)
+    };
+  }
+
+  // ---------- the decision engine ----------
+  function evaluate(before, after){
+    const R = rules();
+    const baseTotal = totalSell(BASE);
+    const allowance = r2(Math.min(baseTotal * R.pct/100, R.usd));
+    const drift = r2(totalSell(after) - baseTotal);
+    const step = r2(totalSell(after) - totalSell(before));
+    const slip = dayDiff(BASE.date, after.date);
+    const newLines = after.lines.filter(l => !before.lines.some(b => b.id === l.id));
+    const routeChanged = routeStr(after) !== routeStr(before);
+
+    const checks = [];
+    const stops = [];
+    // price
+    if (drift > allowance){
+      const m = `Price: total would be ${signed(drift)} vs. the approved ${money(baseTotal)}, over the agreed limit of ${money(allowance)}.`;
+      checks.push({ok:false,t:m}); stops.push("price");
+    } else {
+      checks.push({ok:true,t: step === 0 ? "Price: no change to the total." : `Price: ${signed(step)} this change, ${signed(drift)} in total since approval, inside the ${money(allowance)} limit.`});
+    }
+    // date
+    if (slip > R.days){ checks.push({ok:false,t:`Date: departure moves ${slip} day(s) from the approved ${fmtShort(BASE.date)}; limit is ${R.days}.`}); stops.push("date"); }
+    else checks.push({ok:true,t: slip === 0 ? "Date: departure unchanged." : `Date: slips ${slip} day(s), inside the ${R.days}-day limit.`});
+    // new charges
+    if (newLines.length){
+      if (R.newCharge){ checks.push({ok:false,t:`New charge: “${newLines.map(l=>l.label).join(", ")}” was not on the approved quote.`}); stops.push("charge"); }
+      else checks.push({ok:true,t:`New charge “${newLines.map(l=>l.label).join(", ")}” allowed by rules (switched off).`});
+    } else checks.push({ok:true,t:"Charges: no new charge types."});
+    // route
+    if (routeChanged){
+      if (R.route){ checks.push({ok:false,t:`Route: ${routeStr(before)} becomes ${routeStr(after)}.`}); stops.push("route"); }
+      else checks.push({ok:true,t:`Route change to ${routeStr(after)} allowed by rules (switched off).`});
+    } else checks.push({ok:true,t:"Route: unchanged."});
+
+    // absorb option: only for cost-type stops (price / new charge), never date or route
+    let absorb = null;
+    const costOnly = stops.length && stops.every(x => x === "price" || x === "charge");
+    if (costOnly && step > 0){
+      const a = clone(after);
+      a.absorbed = r2(a.absorbed + step);
+      const m = marginPct(a);
+      absorb = {state:a, amount:step, margin:m, ok: m >= R.floor - 1e-9, floor:R.floor};
+    }
+
+    return {go: stops.length === 0, stops, checks, drift, step, allowance, slip, newLines, routeChanged, absorb};
+  }
+
+  function plainReason(ev, ch){
+    if (ev.go){
+      if (ev.step === 0 && ev.slip === 0) return "Nothing the customer agreed to has changed in a way that costs them more or moves the date, so it goes through.";
+      return "This stays inside what the customer already agreed to, so it goes through without asking and is added to today's summary.";
+    }
+    const parts = [];
+    if (ev.stops.includes("price")) parts.push("would cost the customer more than they agreed to");
+    if (ev.stops.includes("date")) parts.push("moves the departure past their date limit");
+    if (ev.stops.includes("charge")) parts.push("adds a charge that wasn't on the approved quote");
+    if (ev.stops.includes("route")) parts.push("changes the route they approved");
+    let s = "This " + parts.join(", ").replace(/, ([^,]*)$/, " and $1") + ", so it goes back to the customer.";
+    if (ch.by === "customer") s += " The customer asked for it, but they haven't seen the new price yet, so they confirm the revised quote.";
+    return s;
+  }
+
+  // ---------- actions ----------
+  function trigger(id){
+    if (pending || used[id]) return;
+    const ch = CHANGES.find(c => c.id === id);
+    const before = clone(S);
+    const after = clone(S);
+    const what = ch.apply(after);
+    used[id] = true;
+    const ev = evaluate(before, after);
+    const reason = plainReason(ev, ch);
+    if (ev.go){
+      S = after;
+      summary.push({what, delta: ev.step, total: totalSell(S), date:S.date});
+      addLog("go", ch.title + " → Goes through", what + " " + reason, "Rules");
+      showDecision({ch, what, ev, reason, before, after, resolved:"go"});
+    } else {
+      pending = {ch, what, before, after, ev, reason};
+      addLog("stop", ch.title + " → Needs approval", what + " " + reason, "Rules");
+      showDecision(pending);
+    }
+    renderAll();
+  }
+
+  function resolve(kind){
+    if (!pending) return;
+    const p = pending; pending = null;
+    if (kind === "approve"){
+      S = p.after; BASE = clone(S);
+      addLog("cust", p.ch.title + " → Approved", `Customer approved the revised quote: ${money(totalSell(S))}, departure ${fmtShort(S.date)}, ${routeStr(S)}. This is the new baseline for tolerances.`, "Customer");
+      showDone("go", "Approved by customer", `New approved total ${money(totalSell(S))}. Tolerances now count from this version.`);
+    } else if (kind === "reject"){
+      addLog("rej", p.ch.title + " → Rejected", "Customer rejected the change. Quote stays as approved; the forwarder works the alternatives (other flight, other carrier, push back on the vendor).", "Customer");
+      showDone("stop", "Rejected by customer", "The quote stays as approved. The forwarder now has to find another option.");
+    } else if (kind === "absorb" && p.ev.absorb && p.ev.absorb.ok){
+      S = p.ev.absorb.state;
+      const label = p.ev.newLines.length ? "Absorbed (not billed)" : "Absorbed";
+      addLog("fwd", p.ch.title + " → " + label, `Forwarder absorbs ${money(p.ev.absorb.amount)}. Customer price unchanged; margin now ${pct(marginPct(S))} (floor ${pct(p.ev.absorb.floor)}). No customer approval needed.`, "Forwarder");
+      showDone("go", "Forwarder absorbed the cost", `Customer still pays ${money(totalSell(S))}. Margin is ${pct(marginPct(S))}, above the ${pct(p.ev.absorb.floor)} floor.`);
+    }
+    renderAll();
+  }
+
+  // ---------- rendering ----------
+  function renderQuote(){
+    $("meta").innerHTML = [
+      ["Shipment", S.ref], ["Customer", S.customer],
+      ["Route", routeStr(S)], ["Flight", S.flight],
+      ["Departure", fmtDate(S.date)], ["Cargo", `General · ${S.pieces} pallets`],
+      ["Chargeable wt", `${S.weight.toLocaleString()} kg`]
+    ].map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
+
+    const rows = S.lines.map(l => {
+      const baseLine = BASE.lines.find(b => b.id === l.id);
+      const changed = baseLine && (baseLine.sell !== l.sell || (l.basis==="kg" && BASE.weight !== S.weight));
+      const tag = !baseLine ? '<span class="tag new">new</span>' : changed ? '<span class="tag chg">changed</span>' : "";
+      const basis = l.basis === "kg" ? `$${l.sell.toFixed(2)}/kg × ${S.weight}` : "flat";
+      return `<tr><td>${esc(l.label)}${tag}</td><td>${basis}</td><td class="num">${money(lineSell(S,l))}</td></tr>`;
+    });
+    if (S.absorbed) rows.push(`<tr class="credit"><td>Absorbed by forwarder</td><td>not billed</td><td class="num">${money(-S.absorbed)}</td></tr>`);
+    rows.push(`<tr class="total"><td colspan="2">Total to customer</td><td class="num">${money(totalSell(S))}</td></tr>`);
+    $("lines").innerHTML = rows.join("");
+
+    const R = rules();
+    const m = marginPct(S);
+    $("marginRow").innerHTML = `<span>Forwarder cost <b>${money(totalCost(S))}</b></span><span>Margin <b>${money(totalSell(S)-totalCost(S))}</b> · <b style="color:${m < R.floor ? "var(--bad)" : "var(--go)"}">${pct(m)}</b> (floor ${pct(R.floor)})</span>`;
+
+    const baseTotal = totalSell(BASE);
+    const allowance = Math.min(baseTotal*R.pct/100, R.usd);
+    const drift = r2(totalSell(S) - baseTotal);
+    const used = allowance > 0 ? Math.max(0, Math.min(100, drift/allowance*100)) : (drift > 0 ? 100 : 0);
+    $("drift").innerHTML = `Price tolerance used since last approval: <b>${signed(drift)}</b> of ${money(allowance)}
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(used)}"><span class="${used>=100?"over":""}" style="width:${used}%"></span></div>`;
+
+    const bar = $("approvedBar");
+    if (pending){
+      bar.className = "approved pending";
+      bar.innerHTML = `<span>⏸ Waiting on customer approval for a change</span><span>Last approved ${esc(approvedAtLabel())}</span>`;
+    } else {
+      bar.className = "approved";
+      bar.innerHTML = `<span>✓ Approved by customer</span><span>${esc(approvedAtLabel())}</span>`;
+    }
+  }
+  let lastApprovalLabel = null;
+  function approvedAtLabel(){ return lastApprovalLabel || approvedAt; }
+
+  function renderChanges(){
+    $("changes").innerHTML = CHANGES.map(c => {
+      const done = used[c.id];
+      return `<button type="button" class="chg-btn${done?" done":""}" data-id="${c.id}" ${done||pending?"disabled":""}>
+        <span class="ic" aria-hidden="true">${c.icon}</span>
+        <span><b>${c.title}${done?" ✓":""}</b><span class="d">${c.desc}</span></span></button>`;
+    }).join("");
+    $("pendingHint").textContent = pending ? "Resolve the pending approval below first." : (Object.keys(used).length === CHANGES.length ? "All six changes used. Reset to try another order." : "");
+  }
+
+  function renderSummary(){
+    if (!summary.length){ $("summary").innerHTML = '<p class="empty">No changes have gone through on their own yet.</p>'; return; }
+    const R = rules();
+    const baseTotal = totalSell(BASE);
+    const allowance = Math.min(baseTotal*R.pct/100, R.usd);
+    const today = new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+    const lines = summary.map(x => `  • ${x.what}${x.delta ? ` (${signed(x.delta)})` : ""}`).join("\n");
+    const txt =
+`Subject: Daily update — ${S.ref} (DFW → FRA) — ${today}
+
+Hello,
+
+${summary.length === 1 ? "One small change was" : summary.length + " small changes were"} made today, all within the limits you agreed to. No action is needed.
+
+${lines}
+
+Current total: ${money(totalSell(S))} (${signed(r2(totalSell(S)-baseTotal))} vs. your approved price; your limit is ${money(allowance)})
+Departure: ${fmtDate(S.date)} on ${S.flight}, ${routeStr(S)}
+
+Anything outside your limits will always come to you for approval first.
+
+Sample Forwarding (sample data)`;
+    $("summary").innerHTML = `<pre class="summary">${esc(txt)}</pre>`;
+  }
+
+  function renderLog(){
+    $("log").innerHTML = logItems.slice().reverse().map(x =>
+      `<li class="${x.cls}"><div class="t">${esc(x.time)} <span class="who">${esc(x.who)}</span></div><b>${esc(x.title)}</b><div>${esc(x.text)}</div></li>`).join("");
+  }
+
+  function addLog(cls,title,text,who,time){ logItems.push({cls,title,text,who,time:time||nowStamp()}); }
+
+  function sideTable(state, other, isNew){
+    const order = [...other.lines, ...state.lines].filter((l,i,a)=>a.findIndex(x=>x.id===l.id)===i);
+    const row = (label, val, otherVal) => {
+      const diff = isNew && val !== otherVal;
+      return `<tr><td>${label}</td><td class="num${diff ? " diff" : ""}">${val}</td></tr>`;
+    };
+    let h = "<table>";
+    h += row("Departure", fmtShort(state.date), fmtShort(other.date));
+    h += row("Flight", esc(state.flight), esc(other.flight));
+    h += row("Route", routeStr(state), routeStr(other));
+    h += row("Chargeable wt", state.weight + " kg", other.weight + " kg");
+    order.forEach(l => {
+      const mine = state.lines.find(x=>x.id===l.id);
+      const theirs = other.lines.find(x=>x.id===l.id);
+      const v = mine ? money(lineSell(state,mine)) : "—";
+      const o = theirs ? money(lineSell(other,theirs)) : "—";
+      h += row(esc(l.label) + (isNew && !theirs ? ' <span class="tag new">new</span>' : ""), v, o);
+    });
+    if (state.absorbed || other.absorbed) h += row("Absorbed by forwarder", money(-state.absorbed), money(-other.absorbed));
+    const t = money(totalSell(state)), ot = money(totalSell(other));
+    h += `<tr class="total"><td>Total</td><td class="num${isNew && t!==ot ? " diff":""}">${t}</td></tr>`;
+    return h + "</table>";
+  }
+
+  function showDecision(d){
+    const ev = d.ev;
+    const checks = `<ul class="checks">${ev.checks.map(c=>`<li class="${c.ok?"ok":"no"}">${esc(c.t)}</li>`).join("")}</ul>`;
+    if (d.resolved === "go"){
+      $("decision").innerHTML = `<div class="verdict go" role="status">
+        <h3>✓ Goes through <span class="who">Decided by rules</span></h3>
+        <p class="what">${esc(d.what)}</p>
+        <p style="margin:0">${esc(d.reason)}</p>${checks}
+        <p class="sub" style="margin:10px 0 0">Quote updated and added to today's summary below.</p></div>`;
+      return;
+    }
+    let absorbHtml = "";
+    if (ev.absorb){
+      absorbHtml = ev.absorb.ok
+        ? `<div class="absorb-note">The forwarder could absorb the ${money(ev.absorb.amount)} instead. Margin would be <b>${pct(ev.absorb.margin)}</b>, above the ${pct(ev.absorb.floor)} floor, and the customer is never asked.</div>`
+        : `<div class="absorb-note no">Absorbing ${money(ev.absorb.amount)} would drop margin to <b>${pct(ev.absorb.margin)}</b>, below the ${pct(ev.absorb.floor)} floor, so that option is not offered.</div>`;
+    }
+    $("decision").innerHTML = `<div class="verdict stop" role="status">
+      <h3>⏸ Needs approval <span class="who">Decided by rules</span></h3>
+      <p class="what">${esc(d.what)}</p>
+      <p style="margin:0">${esc(d.reason)}</p>${checks}
+      <div class="compare">
+        <div class="side"><h4>Current quote</h4>${sideTable(d.before, d.after, false)}</div>
+        <div class="side"><h4>Proposed quote</h4>${sideTable(d.after, d.before, true)}</div>
+      </div>
+      ${absorbHtml}
+      <p class="sub" style="margin:6px 0 8px">Customer view: one click to approve or reject.</p>
+      <div class="actions">
+        <button class="btn primary" type="button" data-act="approve">Approve (customer)</button>
+        <button class="btn danger" type="button" data-act="reject">Reject (customer)</button>
+        ${ev.absorb && ev.absorb.ok ? `<button class="btn absorb" type="button" data-act="absorb">Forwarder absorbs ${money(ev.absorb.amount)}</button>` : ""}
+      </div></div>`;
+  }
+
+  function showDone(kind, title, text){
+    $("decision").innerHTML = `<div class="verdict ${kind}" role="status"><h3>${kind==="go"?"✓":"✕"} ${esc(title)}</h3><p style="margin:0">${esc(text)}</p></div>`;
+    if (title.startsWith("Approved")) lastApprovalLabel = new Date().toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
+  }
+
+  function renderAll(){ renderQuote(); renderChanges(); renderSummary(); renderLog(); }
+
+  // ---------- events ----------
+  $("changes").addEventListener("click", e => { const b = e.target.closest(".chg-btn"); if (b) trigger(b.dataset.id); });
+  $("decision").addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b) resolve(b.dataset.act); });
+  $("resetBtn").addEventListener("click", () => { $("decision").innerHTML = ""; lastApprovalLabel = null; reset(); });
+  ["rPct","rUsd","rDays","rNew","rRoute","rFloor"].forEach(id => $(id).addEventListener("input", () => {
+    if (pending){
+      // re-check the pending change against the new rules
+      pending.ev = evaluate(pending.before, pending.after);
+      if (pending.ev.go){
+        const p = pending; pending = null;
+        S = p.after;
+        summary.push({what:p.what, delta:p.ev.step, total:totalSell(S), date:S.date});
+        addLog("go", p.ch.title + " → Goes through", "Rules were loosened while this was pending; it now fits inside them. " + plainReason(p.ev,p.ch), "Rules");
+        showDecision(Object.assign({}, p, {reason: plainReason(p.ev,p.ch), resolved:"go"}));
+      } else {
+        pending.reason = plainReason(pending.ev, pending.ch);
+        showDecision(pending);
+      }
+    }
+    renderAll();
+  }));
+
+  reset();
+})();
+</script>
+</body>
+</html>
